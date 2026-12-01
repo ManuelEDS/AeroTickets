@@ -10,21 +10,25 @@ import (
 
 // Config holds the application configuration parameters
 type Config struct {
-	BotToken             string   `json:"bot_token"`
-	GuildID              string   `json:"guild_id"`
-	CategoryID           string   `json:"category_id"`
-	TranscriptChannelID  string   `json:"transcript_channel_id"`
-	TranscriptFolderPath string   `json:"transcript_folder_path"`
-	StaffRoleIDs         []string `json:"staff_role_ids"`
-	DatabasePath         string   `json:"database_path"`
+	BotToken                string   `json:"bot_token"`
+	GuildID                 string   `json:"guild_id"`
+	CategoryID              string   `json:"category_id"`
+	TranscriptChannelID     string   `json:"transcript_channel_id"`
+	TranscriptFolderPath    string   `json:"transcript_folder_path"`
+	StaffRoleIDs            []string `json:"staff_role_ids"`
+	DatabasePath            string   `json:"database_path"`
+	GriefLoggerDatabasePath string   `json:"grieflogger_database_path"`
+	LibertyBansDatabasePath string   `json:"libertybans_database_path"`
 }
 
 // DefaultConfig returns a configuration with sensible defaults
 func DefaultConfig() *Config {
 	return &Config{
-		TranscriptFolderPath: "./transcripts",
-		DatabasePath:         "./aerobot.db",
-		StaffRoleIDs:         make([]string, 0),
+		TranscriptFolderPath:    "./transcripts",
+		DatabasePath:            "./aerobot.db",
+		GriefLoggerDatabasePath: "./data/grieflogger.db",
+		LibertyBansDatabasePath: "./data/libertybans.db",
+		StaffRoleIDs:            make([]string, 0),
 	}
 }
 
@@ -68,6 +72,12 @@ func Load(path string) (*Config, error) {
 	}
 	if dbPath := getEnv("DATABASE_PATH", "DB_PATH"); dbPath != "" {
 		cfg.DatabasePath = dbPath
+	}
+	if griefPath := getEnv("GRIEFLOGGER_DATABASE_PATH", "GRIEFLOGGER_DB_PATH"); griefPath != "" {
+		cfg.GriefLoggerDatabasePath = griefPath
+	}
+	if bansPath := getEnv("LIBERTYBANS_DATABASE_PATH", "LIBERTYBANS_DB_PATH"); bansPath != "" {
+		cfg.LibertyBansDatabasePath = bansPath
 	}
 	if staffRoles := getEnv("STAFF_ROLE_IDS"); staffRoles != "" {
 		roles := strings.Split(staffRoles, ",")
@@ -125,6 +135,12 @@ func (c *Config) Validate() error {
 	}
 	if strings.TrimSpace(c.DatabasePath) == "" {
 		c.DatabasePath = "./aerobot.db"
+	}
+	if strings.TrimSpace(c.GriefLoggerDatabasePath) == "" {
+		c.GriefLoggerDatabasePath = "./data/grieflogger.db"
+	}
+	if strings.TrimSpace(c.LibertyBansDatabasePath) == "" {
+		c.LibertyBansDatabasePath = "./data/libertybans.db"
 	}
 	return nil
 }

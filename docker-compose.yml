@@ -11,5 +11,7 @@ services:
       - ./transcripts:/app/transcripts
     environment:
       - DATABASE_PATH=/app/data/aerobot.db
+      - GRIEFLOGGER_DATABASE_PATH=/app/data/grieflogger.db
+      - LIBERTYBANS_DATABASE_PATH=/app/data/libertybans.db
       - TRANSCRIPT_FOLDER_PATH=/app/transcripts
       - TZ=UTC

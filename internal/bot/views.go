@@ -18,6 +18,7 @@ const (
 	IDCategoryBug        = "ticket_cat_bug"
 	IDCategoryCrash      = "ticket_cat_crash"
 	IDCategoryAppeal     = "ticket_cat_appeal"
+	IDCategoryRefund     = "ticket_cat_item_refund"
 	IDCategoryOther      = "ticket_cat_other"
 	IDTicketCloseRequest = "ticket_close_request"
 	IDTicketCloseConfirm = "ticket_close_confirm"
@@ -30,6 +31,7 @@ const (
 	IDModalBug      = "modal_bug"
 	IDModalCrash    = "modal_crash"
 	IDModalAppeal   = "modal_appeal"
+	IDModalRefund   = "modal_item_refund"
 	IDModalOther    = "modal_other"
 
 	// Modal field IDs
@@ -39,6 +41,9 @@ const (
 	IDFieldCrashLogs      = "field_crash_logs"
 	IDFieldPunishment     = "field_punishment"
 	IDFieldAppealReason   = "field_appeal_reason"
+	IDFieldItemLoss       = "field_item_loss"
+	IDFieldRefundReason   = "field_refund_reason"
+	IDFieldRefundItems    = "field_refund_items"
 	IDFieldAdditionalInfo = "field_additional_info"
 	IDFieldDescription    = "field_description"
 )
@@ -65,7 +70,7 @@ func TicketPanelEmbed() *discordgo.MessageEmbed {
 		Fields: []*discordgo.MessageEmbedField{
 			{
 				Name:   "📌 Categories",
-				Value:  "• Griefing / Stealing\n• Ship Related\n• Bug / Exploit Report\n• Crash Report\n• Appeals\n• General Support / Other",
+				Value:  "• Griefing / Stealing\n• Ship Related\n• Bug / Exploit Report\n• Crash Report\n• Appeals\n• Item Refund\n• General Support / Other",
 				Inline: false,
 			},
 			{
@@ -86,7 +91,7 @@ func TicketPanelComponents() []discordgo.MessageComponent {
 	return CategorySelectionComponents()
 }
 
-// CategorySelectionComponents returns the 6 category buttons in action rows
+// CategorySelectionComponents returns the category buttons in action rows.
 func CategorySelectionComponents() []discordgo.MessageComponent {
 	return []discordgo.MessageComponent{
 		discordgo.ActionsRow{
@@ -134,6 +139,11 @@ func CategorySelectionComponents() []discordgo.MessageComponent {
 					Emoji: &discordgo.ComponentEmoji{
 						Name: "⚖️",
 					},
+				},
+				discordgo.Button{
+					Label:    "Item Refund",
+					Style:    discordgo.PrimaryButton,
+					CustomID: IDCategoryRefund,
 				},
 				discordgo.Button{
 					Label:    "Other",
@@ -235,7 +245,7 @@ func ModalGriefing() *discordgo.InteractionResponse {
 			Title:    "⚔️ Griefing / Stealing Report",
 			Flags:    discordgo.MessageFlagsIsComponentsV2,
 			Components: []discordgo.MessageComponent{
-				textInputField("In-Game Nickname", "Enter the nickname you use in-game.", IDFieldNickname, "e.g. StarPilot99", discordgo.TextInputShort, true, 64),
+				textInputField("In-Game Nickname", "Enter the nickname you use in-game.", IDFieldNickname, "e.g. MrPig6000", discordgo.TextInputShort, true, 64),
 				textInputField("Incident Coordinates", "Coordinates where the incident happened.", IDFieldCoords, "e.g. X: 1024, Y: -300, Z: 512", discordgo.TextInputShort, true, 128),
 				textInputField("Additional Info (Optional)", "Add any other useful context.", IDFieldAdditionalInfo, "Anything else staff should know...", discordgo.TextInputParagraph, false, 1000),
 			},
@@ -251,7 +261,7 @@ func ModalShip() *discordgo.InteractionResponse {
 			Title:    "🚀 Ship Related Issue",
 			Flags:    discordgo.MessageFlagsIsComponentsV2,
 			Components: []discordgo.MessageComponent{
-				textInputField("In-Game Nickname", "Enter the nickname you use in-game.", IDFieldNickname, "e.g. StarPilot99", discordgo.TextInputShort, true, 64),
+				textInputField("In-Game Nickname", "Enter the nickname you use in-game.", IDFieldNickname, "e.g. MrPig6000", discordgo.TextInputShort, true, 64),
 				textInputField("Ship Claim Name", "Enter the claim name of the ship.", IDFieldShipDetails, "e.g. Aurora MR", discordgo.TextInputShort, true, 128),
 				textInputField("Additional Info (Optional)", "Add any other useful context.", IDFieldAdditionalInfo, "Anything else staff should know...", discordgo.TextInputParagraph, false, 1000),
 			},
@@ -267,7 +277,7 @@ func ModalBug() *discordgo.InteractionResponse {
 			Title:    "🐛 Bug / Exploit Report",
 			Flags:    discordgo.MessageFlagsIsComponentsV2,
 			Components: []discordgo.MessageComponent{
-				textInputField("In-Game Nickname", "Enter the nickname you use in-game.", IDFieldNickname, "e.g. StarPilot99", discordgo.TextInputShort, true, 64),
+				textInputField("In-Game Nickname", "Enter the nickname you use in-game.", IDFieldNickname, "e.g. MrPig6000", discordgo.TextInputShort, true, 64),
 				textInputField("Problem Description", "Describe the bug or exploit in detail.", IDFieldDescription, "Steps to reproduce, expected vs. actual behavior...", discordgo.TextInputParagraph, true, 1000),
 			},
 		},
@@ -282,8 +292,8 @@ func ModalCrash() *discordgo.InteractionResponse {
 			Title:    "💥 Crash Report",
 			Flags:    discordgo.MessageFlagsIsComponentsV2,
 			Components: []discordgo.MessageComponent{
-				textInputField("In-Game Nickname", "Enter the nickname you use in-game.", IDFieldNickname, "e.g. StarPilot99", discordgo.TextInputShort, true, 64),
-				textInputField("Crash Logs", "Paste the crash log output or a link to it.", IDFieldCrashLogs, "Paste crash logs here...", discordgo.TextInputParagraph, true, 4000),
+				textInputField("In-Game Nickname", "Enter the nickname you use in-game.", IDFieldNickname, "e.g. MrPig6000", discordgo.TextInputShort, true, 64),
+				textInputField("Crash Logs", "Paste the output you copied from the Crash Assistant here", IDFieldCrashLogs, "Only paste the Crash Assitant output, the log files don't fit here ", discordgo.TextInputParagraph, true, 4000),
 				textInputField("Additional Info (Optional)", "Add any other useful context.", IDFieldAdditionalInfo, "Anything else staff should know...", discordgo.TextInputParagraph, false, 1000),
 			},
 		},
@@ -298,9 +308,26 @@ func ModalAppeal() *discordgo.InteractionResponse {
 			Title:    "⚖️ Punishment Appeal",
 			Flags:    discordgo.MessageFlagsIsComponentsV2,
 			Components: []discordgo.MessageComponent{
-				textInputField("In-Game Nickname", "Enter the nickname you use in-game.", IDFieldNickname, "e.g. StarPilot99", discordgo.TextInputShort, true, 64),
+				textInputField("In-Game Nickname", "Enter the nickname you use in-game.", IDFieldNickname, "e.g. MrPig6000", discordgo.TextInputShort, true, 64),
 				textInputField("What punishment are you appealing?", "Include the punishment reason stated in the punishment message.", IDFieldPunishment, "e.g. griefing / stealing / etc", discordgo.TextInputShort, true, 128),
 				textInputField("Why should it be revoked?", "Explain why you think your punishment needs to be revoked. Include any evidence or context.", IDFieldAppealReason, "Tell us what happened and why the punishment should be lifted...", discordgo.TextInputParagraph, true, 1000),
+			},
+		},
+	}
+}
+
+func ModalItemRefund() *discordgo.InteractionResponse {
+	return &discordgo.InteractionResponse{
+		Type: discordgo.InteractionResponseModal,
+		Data: &discordgo.InteractionResponseData{
+			CustomID: IDModalRefund,
+			Title:    "Item Refund Request",
+			Flags:    discordgo.MessageFlagsIsComponentsV2,
+			Components: []discordgo.MessageComponent{
+				textInputField("In-Game Nickname", "Enter the nickname you use in-game.", IDFieldNickname, "e.g. MrPig6000", discordgo.TextInputShort, true, 64),
+				textInputField("How did you lose the items?", "Explain what happened when the items were lost.", IDFieldItemLoss, "Describe the circumstances...", discordgo.TextInputParagraph, true, 1000),
+				textInputField("Why should the items be refunded?", "Explain why you believe these items should be refunded.", IDFieldRefundReason, "Explain your refund request...", discordgo.TextInputParagraph, true, 1000),
+				textInputField("List of Items to Refund", "List every item and quantity you are requesting.", IDFieldRefundItems, "e.g. 64x Diamond, 1x Enchanted Pickaxe", discordgo.TextInputParagraph, true, 1000),
 			},
 		},
 	}
@@ -314,7 +341,7 @@ func ModalOther() *discordgo.InteractionResponse {
 			Title:    "❓ General Support / Other",
 			Flags:    discordgo.MessageFlagsIsComponentsV2,
 			Components: []discordgo.MessageComponent{
-				textInputField("In-Game Nickname", "Enter the nickname you use in-game.", IDFieldNickname, "e.g. StarPilot99", discordgo.TextInputShort, true, 64),
+				textInputField("In-Game Nickname", "Enter the nickname you use in-game.", IDFieldNickname, "e.g. MrPig6000", discordgo.TextInputShort, true, 64),
 				textInputField("Problem Description", "Describe what you need help with.", IDFieldDescription, "Tell us what you need help with...", discordgo.TextInputParagraph, true, 1000),
 			},
 		},
@@ -362,7 +389,7 @@ func TicketSummaryEmbed(ticket *models.Ticket, staffRoleIDs []string) *discordgo
 
 	if additionalInfo != "" {
 		fields = append(fields, &discordgo.MessageEmbedField{
-			Name:   "ℹ️ Additional Info",
+			Name:   "ℹ️ " + models.CategoryAdditionalInfoLabel(ticket.Category),
 			Value:  additionalInfo,
 			Inline: false,
 		})
@@ -442,7 +469,7 @@ func UserTranscriptClosedEmbed(ticket *models.Ticket, channelName string, fileNa
 	return &discordgo.MessageEmbed{
 		Title: "🎫 Your Support Ticket Has Been Closed",
 		Description: fmt.Sprintf(
-			"Hello! Your support ticket **#%d** (`#%s`) has been marked as **closed**.\n\n"+
+			"Hello! Your support ticket **#%d** (`#%s`) has been marked as **closed**.\n"+
 				"📄 **Transcript File Attached:** The attached `.md` (**%s**) file is the complete transcript of your support ticket, "+
 				"including the full message history, questions, answers, and staff responses for your personal records.",
 			ticket.ID, channelName, fileName,

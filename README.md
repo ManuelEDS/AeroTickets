@@ -6,18 +6,20 @@ A robust, interactive Discord support ticket management bot written in **Go (Gol
 
 ## 🌟 Key Features
 
-* **⚡ Interactive Ticket Panel**: Deploy an embed with six category buttons (Griefing, Ship, Bug, Crash, Appeals, Other) in any public channel using `/setup-panel`.
+* **⚡ Interactive Ticket Panel**: Deploy an embed with seven category buttons (Griefing, Ship, Bug, Crash, Appeals, Item Refund, Other) in any public channel using `/setup-panel`.
 * **🟢 Staff Availability Role**: The bot automatically creates the `available staff` role. Members holding any of the configured staff roles can self-assign it with `/available` or remove it with `/unavailable`, and the role is pinged whenever a new ticket is opened.
 * **🔒 Private Channel Provisioning**: Creates isolated ticket channels under your specified category with locked-down permissions (`@everyone` denied; ticket creator and staff roles granted access).
 * **📝 Category-Specific Modal Forms**: Each panel button opens a modal tailored to that category:
-  - Griefing: nickname, incident coordinates, optional additional info
+  - Griefing: nickname, numeric incident coordinates (X, Y, Z), optional additional info
   - Ship: nickname, ship claim name, optional additional info
   - Bug: nickname, problem description
   - Crash: nickname, crash logs, optional additional info
   - Appeals: nickname, punishment being appealed, reason the punishment should be revoked
+  - Item Refund: nickname, how the items were lost, why they should be refunded, and a list of requested items
   - Other: nickname, problem description
   - Private channel and staff notification are created only after the form is submitted (`RESOLVED`)
 * **⚖️ Appeals Category**: A dedicated appeal flow that asks which punishment is being appealed and why it should be revoked, so staff can review the case with all the context up front.
+* **Minecraft account check**: Before creating a ticket, the submitted Minecraft nickname is checked against Mojang. Unknown names are rejected privately; if Mojang is unavailable, ticket creation continues.
 * **📄 Markdown Transcript Archive & User DM**: When a ticket is closed (`🔴 Close Ticket` -> `⚠️ Confirm Closure`):
   - All messages and attachments are formatted into a clean `.md` document and saved locally on disk.
   - Transcripts are capped at **5,000 messages / 5 MB** to protect bot memory and avoid oversized uploads.
@@ -32,6 +34,7 @@ A robust, interactive Discord support ticket management bot written in **Go (Gol
 ## 🆕 Recent Updates
 
 * **Appeals ticket category**: new panel button and modal that collect the in-game nickname, the punishment being appealed, and the reason it should be revoked.
+* **Database lookup commands and automatic lookups**: currently disabled. Their implementation remains in the source, but no mock databases are included.
 * **`available staff` role**: created automatically by the bot. Eligible staff can self-assign it with `/available` and remove it with `/unavailable`, and it is pinged every time a new ticket is opened.
 * **New permission required**: `Manage Roles` is now required so the bot can create the `available staff` role and add/remove it from members.
 * **Security & anti-abuse hardening**: ticket closure is restricted to the ticket creator and staff, ticket creation is rate-limited to one per user every 60 seconds and serialized per user, and transcripts are capped at 5,000 messages / 5 MB.
@@ -43,13 +46,17 @@ A robust, interactive Discord support ticket management bot written in **Go (Gol
 ```
 AeroBot/
 ├── cmd/
-│   └── bot/
-│       └── main.go                 # Application entry point & graceful shutdown
+│   ├── bot/
+│   │   └── main.go                 # Application entry point & graceful shutdown
 ├── internal/
 │   ├── bot/
+│   │   ├── auto_queries.go          # Automatic GriefLogger/LibertyBans lookups for new tickets
+│   │   ├── auto_queries_test.go     # Unit tests for automatic lookups and coordinate parsing
 │   │   ├── bot.go                  # Discord session lifecycle, transcript upload & orphan cleanup
-│   │   ├── commands.go             # Slash commands (/setup-panel, /close, /ticket-info, /add-user, /available, /unavailable)
+│   │   ├── commands.go             # Slash command definitions and routing
 │   │   ├── interactions.go         # Buttons, category modals & close/confirm handlers
+│   │   ├── log_commands.go         # /lookup and /history handlers
+│   │   ├── log_views.go            # Lookup/history embeds and formatters
 │   │   └── views.go                # Embeds, modals and interactive UI components
 │   ├── config/
 │   │   ├── config.go               # Configuration loader & validation
@@ -59,6 +66,11 @@ AeroBot/
 │   │   ├── db_test.go              # Database unit tests
 │   │   ├── ticket_repo.go          # Ticket queries & updates
 │   │   └── transcript_repo.go      # Transcript logging queries
+│   ├── gamedata/
+│   │   ├── grieflogger.go          # GriefLogger filter parser and lookup queries
+│   │   ├── libertybans.go          # LibertyBans nickname/history queries
+│   │   ├── shared.go               # Read-only SQLite connection helper
+│   │   └── gamedata_test.go        # Integration tests against seeded databases
 │   ├── models/
 │   │   └── ticket.go               # Domain models and status constants
 │   └── transcript/
@@ -96,7 +108,9 @@ cp config.example.json config.json
     "123456789012345678",
     "234567890123456789"
   ],
-  "database_path": "./aerobot.db"
+  "database_path": "./aerobot.db",
+  "grieflogger_database_path": "./data/grieflogger.db",
+  "libertybans_database_path": "./data/libertybans.db"
 }
 ```
 
@@ -113,6 +127,10 @@ All settings can alternatively be provided or overridden via environment variabl
 | `TRANSCRIPT_FOLDER_PATH` | Local file system folder to save transcripts (default: `./transcripts`) |
 | `STAFF_ROLE_IDS` | Comma-separated list of Staff Role IDs (e.g. `111,222`) |
 | `DATABASE_PATH` | SQLite file path (default: `./aerobot.db`) |
+| `GRIEFLOGGER_DATABASE_PATH` / `GRIEFLOGGER_DB_PATH` | GriefLogger SQLite file (default: `./data/grieflogger.db`) |
+| `LIBERTYBANS_DATABASE_PATH` / `LIBERTYBANS_DB_PATH` | LibertyBans SQLite file (default: `./data/libertybans.db`) |
+
+Database lookup integrations are currently disabled. Their code and configuration fields remain in place, but the bot does not open those databases or register `/lookup` and `/history`.
 
 ---
 
@@ -225,7 +243,7 @@ In the channel where you want users to create tickets (e.g., `#support-tickets`)
 *(Requires Administrator or Manage Channels permission)*
 
 ### 2. User Ticket Flow
-1. User clicks one of the six category buttons on the panel.
+1. User clicks one of the seven category buttons on the panel.
 2. AeroBot opens the modal for that category with only the relevant fields.
 3. After the form is submitted, AeroBot creates the private channel `ticket-<id>-<category>` (e.g. `ticket-0052-ship`) and saves the ticket as `RESOLVED`.
 4. A summary card is posted in the new channel, pinging the `available staff` role and showing the **`🔴 Close Ticket`** control.
@@ -250,6 +268,9 @@ AeroBot creates and maintains the `available staff` role automatically. Members 
 /available    # Receive a ping whenever a new ticket is opened
 /unavailable  # Stop receiving new ticket pings
 ```
+
+### 6. Database lookup features
+The `/lookup` and `/history` commands and the automatic GriefLogger / LibertyBans ticket lookups are disabled. Their source code is retained, and the bot removes any old guild command registrations at startup.
 
 ---
 

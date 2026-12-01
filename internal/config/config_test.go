@@ -91,6 +91,12 @@ func TestLoadEmptyConfigFileDoesNotFail(t *testing.T) {
 	if cfg.DatabasePath != "./aerobot.db" {
 		t.Errorf("expected default database path, got %q", cfg.DatabasePath)
 	}
+	if cfg.GriefLoggerDatabasePath != "./data/grieflogger.db" {
+		t.Errorf("expected default GriefLogger database path, got %q", cfg.GriefLoggerDatabasePath)
+	}
+	if cfg.LibertyBansDatabasePath != "./data/libertybans.db" {
+		t.Errorf("expected default LibertyBans database path, got %q", cfg.LibertyBansDatabasePath)
+	}
 }
 
 func TestValidateRejectsPlaceholders(t *testing.T) {

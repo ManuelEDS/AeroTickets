@@ -8,5 +8,7 @@
     "123456789012345678",
     "234567890123456789"
   ],
-  "database_path": "./aerobot.db"
+  "database_path": "./aerobot.db",
+  "grieflogger_database_path": "./data/grieflogger.db",
+  "libertybans_database_path": "./data/libertybans.db"
 }

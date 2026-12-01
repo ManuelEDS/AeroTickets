@@ -44,6 +44,62 @@ var ApplicationCommands = []*discordgo.ApplicationCommand{
 		Name:        "unavailable",
 		Description: "Remove the \"available staff\" role and stop receiving new ticket pings",
 	},
+	{
+		Name:                     "lookup",
+		Description:              "Search GriefLogger block, item, session, chat and command logs with filters",
+		DefaultMemberPermissions: &defaultAdminPerms,
+		Options: []*discordgo.ApplicationCommandOption{
+			{
+				Name:        "filters",
+				Description: "e.g. user.Steve radius.50 action.break_block time.7d",
+				Type:        discordgo.ApplicationCommandOptionString,
+				Required:    true,
+			},
+			{
+				Name:        "x",
+				Description: "Center X coordinate (required when using radius)",
+				Type:        discordgo.ApplicationCommandOptionInteger,
+			},
+			{
+				Name:        "y",
+				Description: "Center Y coordinate (required when using radius)",
+				Type:        discordgo.ApplicationCommandOptionInteger,
+			},
+			{
+				Name:        "z",
+				Description: "Center Z coordinate (required when using radius)",
+				Type:        discordgo.ApplicationCommandOptionInteger,
+			},
+			{
+				Name:        "world",
+				Description: "Dimension to search, e.g. overworld or minecraft:overworld",
+				Type:        discordgo.ApplicationCommandOptionString,
+			},
+			{
+				Name:        "page",
+				Description: "Result page number (default 1)",
+				Type:        discordgo.ApplicationCommandOptionInteger,
+			},
+		},
+	},
+	{
+		Name:                     "history",
+		Description:              "Show a Minecraft player's LibertyBans punishment history",
+		DefaultMemberPermissions: &defaultAdminPerms,
+		Options: []*discordgo.ApplicationCommandOption{
+			{
+				Name:        "player",
+				Description: "Minecraft in-game nickname (old names are also accepted)",
+				Type:        discordgo.ApplicationCommandOptionString,
+				Required:    true,
+			},
+			{
+				Name:        "page",
+				Description: "History page number (default 1)",
+				Type:        discordgo.ApplicationCommandOptionInteger,
+			},
+		},
+	},
 }
 
 // handleSlashCommand handles slash command executions
@@ -63,6 +119,10 @@ func (b *Bot) handleSlashCommand(s *discordgo.Session, i *discordgo.InteractionC
 		b.cmdSetAvailability(s, i, true)
 	case "unavailable":
 		b.cmdSetAvailability(s, i, false)
+	case "lookup":
+		respondEphemeral(s, i, "⚠️ Database lookup commands are currently disabled.")
+	case "history":
+		respondEphemeral(s, i, "⚠️ Database lookup commands are currently disabled.")
 	}
 }
 

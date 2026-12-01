@@ -12,6 +12,7 @@ import (
 
 	"aerobot/internal/config"
 	"aerobot/internal/database"
+	"aerobot/internal/gamedata"
 	"aerobot/internal/models"
 	"aerobot/internal/transcript"
 	"github.com/bwmarrin/discordgo"
@@ -33,6 +34,11 @@ type Bot struct {
 	cfg     *config.Config
 	db      *database.DB
 	tg      *transcript.Generator
+
+	// Kept for the disabled database lookup implementation; they are not opened
+	// by New while the lookup features are disabled.
+	griefDB *gamedata.GriefLogger
+	bansDB  *gamedata.LibertyBans
 
 	// closing tracks channels with a closure in progress to avoid duplicate transcripts.
 	closing sync.Map
@@ -95,6 +101,19 @@ func (b *Bot) Start() error {
 
 	// Register application slash commands for the specified guild
 	for _, cmd := range ApplicationCommands {
+		if cmd.Name == "lookup" || cmd.Name == "history" {
+			// Remove stale registrations while keeping the lookup implementation available in source.
+			if existing, err := b.session.ApplicationCommands(b.session.State.User.ID, b.cfg.GuildID); err == nil {
+				for _, registered := range existing {
+					if registered.Name == cmd.Name {
+						if err := b.session.ApplicationCommandDelete(b.session.State.User.ID, b.cfg.GuildID, registered.ID); err != nil {
+							log.Printf("[Warning] Failed to unregister disabled command /%s: %v", cmd.Name, err)
+						}
+					}
+				}
+			}
+			continue
+		}
 		_, err := b.session.ApplicationCommandCreate(b.session.State.User.ID, b.cfg.GuildID, cmd)
 		if err != nil {
 			log.Printf("[Warning] Failed to register slash command %q: %v", cmd.Name, err)
@@ -112,6 +131,12 @@ func (b *Bot) Start() error {
 // Stop closes the Discord session
 func (b *Bot) Stop() error {
 	log.Println("[Bot] Shutting down Discord session...")
+	if b.griefDB != nil {
+		b.griefDB.Close()
+	}
+	if b.bansDB != nil {
+		b.bansDB.Close()
+	}
 	return b.session.Close()
 }
 

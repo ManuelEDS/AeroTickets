@@ -23,6 +23,7 @@ const (
 	CategoryBug      TicketCategory = "Bug / Exploit Report"
 	CategoryCrash    TicketCategory = "Crash Report"
 	CategoryAppeal   TicketCategory = "Appeals"
+	CategoryRefund   TicketCategory = "Item Refund"
 	CategoryOther    TicketCategory = "Other"
 )
 
@@ -36,6 +37,8 @@ func CategoryDetailLabel(category string) string {
 		return "Crash Logs"
 	case CategoryAppeal:
 		return "Punishment Appealed"
+	case CategoryRefund:
+		return "How Items Were Lost"
 	default:
 		return ""
 	}
@@ -46,6 +49,8 @@ func CategoryProblemLabel(category string) string {
 	switch TicketCategory(category) {
 	case CategoryAppeal:
 		return "Reason for Appeal"
+	case CategoryRefund:
+		return "Why Items Should Be Refunded"
 	default:
 		return "Problem Description"
 	}
@@ -63,11 +68,20 @@ func CategoryAbbreviation(category string) string {
 		return "crash"
 	case CategoryAppeal:
 		return "appeal"
+	case CategoryRefund:
+		return "refund"
 	case CategoryOther:
 		return "other"
 	default:
 		return "ticket"
 	}
+}
+
+func CategoryAdditionalInfoLabel(category string) string {
+	if TicketCategory(category) == CategoryRefund {
+		return "Items to Refund"
+	}
+	return "Additional Info"
 }
 
 func TicketChannelName(id int64, category string) string {

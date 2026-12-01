@@ -1,9 +1,12 @@
 package bot
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
+	"net/http"
+	"net/url"
 	"regexp"
 	"strings"
 	"time"
@@ -19,6 +22,8 @@ type interactionRef struct {
 }
 
 const maxActiveTicketsPerUser = 3
+
+var mojangHTTPClient = &http.Client{Timeout: 5 * time.Second}
 
 var coordinateNumberPattern = regexp.MustCompile(`-?\d+(?:\.\d+)?`)
 
@@ -52,7 +57,7 @@ func (b *Bot) handleComponentInteraction(s *discordgo.Session, i *discordgo.Inte
 	case IDTicketCreate:
 		b.handleCreateTicketButton(s, i)
 
-	case IDCategoryGriefing, IDCategoryShip, IDCategoryBug, IDCategoryCrash, IDCategoryAppeal, IDCategoryOther:
+	case IDCategoryGriefing, IDCategoryShip, IDCategoryBug, IDCategoryCrash, IDCategoryAppeal, IDCategoryRefund, IDCategoryOther:
 		b.handleCategoryButton(s, i, customID)
 
 	case IDTicketCloseRequest:
@@ -296,6 +301,8 @@ func (b *Bot) respondWithCategoryModal(s *discordgo.Session, i *discordgo.Intera
 		modal = ModalCrash()
 	case IDCategoryAppeal:
 		modal = ModalAppeal()
+	case IDCategoryRefund:
+		modal = ModalItemRefund()
 	case IDCategoryOther:
 		modal = ModalOther()
 	default:
@@ -354,6 +361,11 @@ func parseTicketModal(data discordgo.ModalSubmitInteractionData) (ticketModalVal
 		values.category = string(models.CategoryAppeal)
 		values.categoryDetails = fields[IDFieldPunishment]
 		values.problemDesc = fields[IDFieldAppealReason]
+	case IDModalRefund:
+		values.category = string(models.CategoryRefund)
+		values.categoryDetails = fields[IDFieldItemLoss]
+		values.problemDesc = fields[IDFieldRefundReason]
+		values.additionalInfo = fields[IDFieldRefundItems]
 	case IDModalOther:
 		values.category = string(models.CategoryOther)
 	default:
@@ -373,6 +385,9 @@ func (v ticketModalValues) validationError() string {
 		if v.categoryDetails == "" {
 			return "⚠️ Please enter the incident coordinates."
 		}
+		if _, _, _, ok := parseCoordinateTriplet(v.categoryDetails); !ok {
+			return "⚠️ Please enter exactly three numeric coordinates for X, Y and Z (for example: 100, 64, -50)."
+		}
 	case string(models.CategoryShip):
 		if v.categoryDetails == "" {
 			return "⚠️ Please enter the ship claim name."
@@ -387,6 +402,16 @@ func (v ticketModalValues) validationError() string {
 		}
 		if v.problemDesc == "" {
 			return "⚠️ Please explain why your punishment should be revoked."
+		}
+	case string(models.CategoryRefund):
+		if v.categoryDetails == "" {
+			return "⚠️ Please explain how you lost the items."
+		}
+		if v.problemDesc == "" {
+			return "⚠️ Please explain why the items should be refunded."
+		}
+		if v.additionalInfo == "" {
+			return "⚠️ Please list every item and quantity you are requesting for refund."
 		}
 	case string(models.CategoryBug), string(models.CategoryOther):
 		if v.problemDesc == "" {
@@ -527,6 +552,14 @@ func (b *Bot) handleNewTicketModal(s *discordgo.Session, i *discordgo.Interactio
 		return
 	}
 
+	exists, checkErr := mojangUsernameExists(values.nickname)
+	if checkErr != nil {
+		log.Printf("[Warning] Mojang username verification failed for %q; allowing ticket creation: %v", values.nickname, checkErr)
+	} else if !exists {
+		respond("⚠️ We couldn't find that Minecraft username on Mojang. Please check your in-game name and try again.")
+		return
+	}
+
 	channel, err := b.createTicketChannel(s, userID, username, values.category)
 	if err != nil {
 		log.Printf("[Error] Failed to create ticket channel for user %s: %v", userID, err)
@@ -574,6 +607,35 @@ func (b *Bot) handleNewTicketModal(s *discordgo.Session, i *discordgo.Interactio
 	}
 }
 
+// mojangUsernameExists checks whether Mojang resolves a Java username to a profile UUID.
+// Any service/network failure is returned as an error so ticket creation can continue.
+func mojangUsernameExists(username string) (bool, error) {
+	endpoint := "https://api.mojang.com/users/profiles/minecraft/" + url.PathEscape(strings.TrimSpace(username))
+	resp, err := mojangHTTPClient.Get(endpoint)
+	if err != nil {
+		return false, err
+	}
+	defer resp.Body.Close()
+
+	switch resp.StatusCode {
+	case http.StatusOK:
+		var profile struct {
+			ID string `json:"id"`
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&profile); err != nil {
+			return false, fmt.Errorf("decode Mojang profile: %w", err)
+		}
+		if profile.ID == "" {
+			return false, fmt.Errorf("Mojang profile response did not include a UUID")
+		}
+		return true, nil
+	case http.StatusNoContent, http.StatusNotFound:
+		return false, nil
+	default:
+		return false, fmt.Errorf("Mojang returned HTTP %d", resp.StatusCode)
+	}
+}
+
 // disableCategoryButtons edits the category prompt message to remove its buttons after submission
 func (b *Bot) disableCategoryButtons(s *discordgo.Session, channelID string) {
 	// Preferred path: we remembered the exact prompt message ID when it was sent.
@@ -610,7 +672,7 @@ func (b *Bot) disableCategoryButtons(s *discordgo.Session, channelID string) {
 					if !ok {
 						continue
 					}
-					if btn.CustomID == IDCategoryGriefing || btn.CustomID == IDCategoryShip || btn.CustomID == IDCategoryAppeal {
+					if btn.CustomID == IDCategoryGriefing || btn.CustomID == IDCategoryShip || btn.CustomID == IDCategoryAppeal || btn.CustomID == IDCategoryRefund {
 						s.ChannelMessageEditComplex(&discordgo.MessageEdit{
 							Channel:    channelID,
 							ID:         msg.ID,

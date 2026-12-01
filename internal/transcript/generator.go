@@ -88,7 +88,7 @@ func (g *Generator) GenerateTranscript(
 
 	// Messages are formatted chronologically
 	for _, msg := range messages {
-		if msg == nil {
+		if msg == nil || isTicketWelcomeMessage(msg) {
 			continue
 		}
 
@@ -137,7 +137,7 @@ func (g *Generator) GenerateTranscript(
 			content = "(empty message)"
 		}
 
-		sb.WriteString(fmt.Sprintf("[%s] %s: %s\n", timestamp, authorName, content))
+		sb.WriteString(fmt.Sprintf("[%s] %s: %s\n\n", timestamp, authorName, content))
 	}
 
 	contentBytes := []byte(sb.String())
@@ -152,6 +152,16 @@ func (g *Generator) GenerateTranscript(
 	}
 
 	return fullPath, contentBytes, nil
+}
+
+// isTicketWelcomeMessage identifies the bot's opening notice that is already
+// represented by the ticket metadata above and adds no useful conversation.
+func isTicketWelcomeMessage(msg *discordgo.Message) bool {
+	if msg == nil || msg.Author == nil || !msg.Author.Bot {
+		return false
+	}
+	return strings.Contains(msg.Content, "Please do not ping staff for personal matters or routine ticket inquiries.") &&
+		strings.Contains(msg.Content, "has been opened.")
 }
 
 var nonAlphanumericRegex = regexp.MustCompile(`[^a-zA-Z0-9_\-]+`)
